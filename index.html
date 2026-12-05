@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Timo · Data Science Portfolio</title>
+  <meta name="description" content="Data science portfolio of Timo, ICT student at HZ University of Applied Sciences: chess game analysis, a chess result classifier and a fashion image-retrieval pipeline.">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="wrap">
+      <a class="name" href="#top"><span>~/</span>timo</a>
+      <ul>
+        <li><a href="#projects">Projects</a></li>
+        <li><a href="#education">Education</a></li>
+        <li class="opt"><a href="#skills">Skills</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="wrap" id="top">
+    <section class="hero">
+      <p class="whoami">$ whoami</p>
+      <h1>Hi, I'm Timo.</h1>
+      <p class="study">ICT student (Data Science specialization) at <strong>HZ University of Applied Sciences</strong></p>
+      <p class="lede">I'm looking for a data science internship. I love taking a real-world dataset, diving deep into it, and uncovering the insights hidden inside.</p>
+      <div class="links">
+        <a class="btn primary" href="mailto:stornytmo@gmail.com">Email me</a>
+        <a class="btn" href="https://github.com/0xnullecho" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </section>
+
+    <section class="block" id="projects">
+      <h2>Projects</h2>
+      <div class="cards">
+        <a class="card" href="projects/chess.html">
+          <div class="thumb"><img src="assets/chess/openings-by-elo.png" alt="Heatmap of chess opening popularity by Elo bracket"></div>
+          <div class="body">
+            <h3>Chess Game Analysis &amp; Clustering</h3>
+            <p>Exploratory analysis of 6.25 million Lichess games, feature engineering, and K-Means clustering to find the different kinds of games people play.</p>
+            <ul class="tags"><li>pandas</li><li>EDA</li><li>K-Means</li></ul>
+          </div>
+        </a>
+
+        <a class="card" href="projects/chess-classification.html">
+          <div class="thumb"><img src="assets/chess-classification/error-rates.png" alt="Bar charts of model error rate by Elo gap and game type" style="object-position:left top"></div>
+          <div class="body">
+            <h3>Predicting Chess Results Before the First Move</h3>
+            <p>A leakage-safe 3-class classifier built from pre-game information only, with a baseline, tuned Random Forest and LightGBM, and an error analysis.</p>
+            <ul class="tags"><li>scikit-learn</li><li>LightGBM</li><li>Cross-validation</li></ul>
+          </div>
+        </a>
+
+        <a class="card" href="projects/fashion.html">
+          <div class="thumb strip">
+            <img src="assets/fashion/SYN-013137.jpg" alt="Green half-zip pullover">
+            <img src="assets/fashion/SYN-001387.jpg" alt="Khaki trousers">
+            <img src="assets/fashion/SYN-013125.jpg" alt="Green roll-neck pullover">
+            <img src="assets/fashion/SYN-001402.jpg" alt="Khaki wide-leg trousers">
+          </div>
+          <div class="body">
+            <h3>Fashion Similarity Search Pipeline</h3>
+            <p>Upload an outfit photo and get similar products for each garment in it, using object detection, image embeddings, color classification and reranking.</p>
+            <ul class="tags"><li>PyTorch</li><li>Hugging Face</li><li>Computer vision</li></ul>
+          </div>
+        </a>
+
+        <a class="card" href="projects/product-hunt-scanner.html">
+          <div class="thumb diagram" aria-hidden="true">
+            <span>schedule</span><span>Product Hunt API</span><span>scrape site</span><span>LLM</span><span>Sheets</span>
+          </div>
+          <div class="body">
+            <h3>Product Hunt Marketing Channel Scanner</h3>
+            <p>A daily n8n automation that scans the top Product Hunt launches' websites and records which marketing channels each one uses, with evidence and confidence.</p>
+            <ul class="tags"><li>n8n</li><li>Web scraping</li><li>LLM</li></ul>
+          </div>
+        </a>
+
+        <div class="card static" id="channels-by-industry">
+          <div class="thumb diagram" aria-hidden="true">
+            <span>~300 websites</span><span>n8n scan</span><span>MySQL</span><span>pandas</span><span>channels × industry</span>
+          </div>
+          <div class="body">
+            <span class="badge">In development</span>
+            <h3>Marketing Channels by Industry</h3>
+            <p>Running my channel-scanner workflow over a few hundred company websites, storing the results in SQL, and analysing which marketing channels different industries rely on.</p>
+            <ul class="tags"><li>n8n</li><li>SQL</li><li>pandas</li></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="education">
+      <h2>Always <span class="grad">learning.</span></h2>
+      <div class="stack">
+        <div class="panel">
+          <p class="when">Present — 2028</p>
+          <h3>HZ University of Applied Sciences</h3>
+          <p class="where">Bachelor's in ICT · Data Science specialization</p>
+        </div>
+
+        <div class="panel">
+          <p class="when">Online courses</p>
+          <h3>DataCamp</h3>
+          <p class="where">Python &amp; deep learning</p>
+          <div class="course">
+            <div class="course-head"><strong>Introduction to Python</strong><span class="done">✓ Completed</span></div>
+            <div class="bar" role="progressbar" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100" aria-label="Introduction to Python progress"><i style="width:100%"></i></div>
+          </div>
+          <div class="course">
+            <div class="course-head"><strong>Introduction to Deep Learning with PyTorch</strong><span>82%</span></div>
+            <div class="bar" role="progressbar" aria-valuenow="82" aria-valuemin="0" aria-valuemax="100" aria-label="Introduction to Deep Learning with PyTorch progress"><i style="width:82%"></i></div>
+          </div>
+          <div class="course">
+            <div class="course-head"><strong>Intermediate Python</strong><span>37%</span></div>
+            <div class="bar" role="progressbar" aria-valuenow="37" aria-valuemin="0" aria-valuemax="100" aria-label="Intermediate Python progress"><i style="width:37%"></i></div>
+          </div>
+          <div class="course">
+            <div class="course-head"><strong>Python Toolbox</strong><span>11%</span></div>
+            <div class="bar" role="progressbar" aria-valuenow="11" aria-valuemin="0" aria-valuemax="100" aria-label="Python Toolbox progress"><i style="width:11%"></i></div>
+          </div>
+        </div>
+
+        <div class="panel split">
+          <div>
+            <p class="when">Security</p>
+            <h3>Junior Web Penetration Tester</h3>
+            <p class="where">Hack The Box Academy</p>
+          </div>
+          <div class="side">
+            <a href="https://0xnullecho.com" target="_blank" rel="noopener">0xnullecho.com ↗</a>
+            <span class="stat-line"><b>4</b> HTB labs completed</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="skills">
+      <h2>Skills</h2>
+      <div class="skills">
+        <div class="panel">
+          <h3 class="label">Languages</h3>
+          <div class="lang">English</div>
+          <div class="lang">German</div>
+          <div class="lang">Spanish <span>Beginner</span></div>
+        </div>
+        <div class="panel">
+          <h3 class="label">Data science</h3>
+          <ul class="tags">
+            <li>Python</li><li>pandas</li><li>NumPy</li><li>scikit-learn</li><li>LightGBM</li>
+            <li>Matplotlib</li><li>seaborn</li><li>Jupyter</li><li>PyTorch</li><li>Hugging Face Transformers</li>
+          </ul>
+          <h3 class="label">Web &amp; software</h3>
+          <ul class="tags">
+            <li>JavaScript</li><li>TypeScript</li><li>React</li><li>HTML</li><li>CSS</li>
+            <li>Tailwind CSS</li><li>Node.js</li><li>Express.js</li><li>Electron</li><li>MySQL</li><li>n8n</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="block contact" id="contact">
+      <h2>Get in touch</h2>
+      <p>Looking for a data science intern? I'd love to hear from you.</p>
+      <div class="links">
+        <a class="btn primary" href="mailto:stornytmo@gmail.com">stornytmo@gmail.com</a>
+        <a class="btn" href="https://github.com/0xnullecho" target="_blank" rel="noopener">GitHub ↗</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">© 2026 Timo</div>
+  </footer>
+</body>
+</html>

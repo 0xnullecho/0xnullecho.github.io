@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Predicting Chess Results · Timo</title>
+  <meta name="description" content="A leakage-safe 3-class classifier that predicts chess results from pre-game information, with tuning, evaluation and error analysis.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="wrap">
+      <a class="name" href="../index.html"><span>~/</span>timo</a>
+      <ul>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="../index.html#education">Education</a></li>
+        <li class="opt"><a href="../index.html#skills">Skills</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="wrap case">
+    <a class="back" href="../index.html#projects">← All projects</a>
+
+    <header class="project-head">
+      <h1>Predicting Chess Results Before the First Move</h1>
+      <p class="lede">I built a 3-class classifier (white wins, black wins, draw) to determine to what extent you can predict how a game with turn out with only information available before the game begins. The project is mostly about experimental design: no data leakage, a simple baseline, cross-validated hyperparameter tuning, and looking at where the model performs poorly.</p>
+      <ul class="tags" style="margin-top:18px"><li>Python</li><li>scikit-learn</li><li>LightGBM</li><li>Pipelines</li><li>Stratified K-Fold</li><li>RandomizedSearchCV</li><li>Error analysis</li></ul>
+      <div class="facts">
+        <div class="fact"><b>200k</b><span>stratified sample of games</span></div>
+        <div class="fact"><b>3.8%</b><span>of games are draws</span></div>
+        <div class="fact"><b>0.435</b><span>best test macro-F1</span></div>
+        <div class="fact"><b>0.67</b><span>test ROC-AUC</span></div>
+      </div>
+    </header>
+
+    <p>This is a follow-up to my <a href="chess.html">chess game analysis &amp; clustering</a> project, using the same <a href="https://www.kaggle.com/datasets/arevel/chess-games">6.25 million Lichess games</a> from July 2016.</p>
+
+    <h2>The problem: an imbalanced target</h2>
+    <p>White wins 49.8% of games, Black 46.4%, and only 3.8% end in a draw. Due to this imbalance, a model that always predicts "white wins", already reaches about 50% accuracy while never predicting one of the 3 target classes. Because of that accuracy as a metric is very misleading. I opted to use macro-F1 as the main metric, since it weights all three classes equally, and also tracked per-class precision, recall and F1.</p>
+
+    <h2>Preventing data leakage</h2>
+    <p>Since the idea is to predict who wins before the game starts, any columns that contain information only known after the game has ended would result in data leakage making the model overly optimistic. Consequently,  I removed:</p>
+    <ul class="plain">
+      <li><strong>Post-game columns:</strong> rating changes after the game, the termination reason, and the full move list (which often ends in checkmate).</li>
+      <li><strong>ID's and noise:</strong> usernames (about 200k unique values with no general meaning), the date and time within a single month, and the opening name, which duplicates the ECO code with 2,900 categories instead of about 500.</li>
+    </ul>
+    <p>I split off a stratified 20% test set (40,000 games) before fitting anything and only used it for evaluation at the end.</p>
+
+    <h2>Features and preprocessing</h2>
+    <ul class="plain">
+      <li><strong>EloDifference</strong> (White - Black). It's signed on purpose: in the clustering project I used the absolute gap, but here the model needs to know which side is stronger. This will likely be the main determinant the model uses.</li>
+      <li><strong>AverageElo</strong>, shows overall skill level of the game. Stronger players draw more often, so I expected it to help with the draw class.</li>
+      <li><strong>BaseTime and Increment</strong>, parsed from the time control string (e.g. 300+5).</li>
+      <li><strong>Event</strong> (blitz, bullet, classical, tournament variants, correspondence), one-hot encoded.</li>
+      <li><strong>ECO opening code</strong>: I used only the 50 most common codes, which cover about 77% of games, with the rest grouped into one "infrequent" bucket. Going to 100 codes would double the columns for only about 12 more percentage points of coverage so I decided not to.</li>
+    </ul>
+    <p>The only missing values were BaseTime and Increment for correspondence games, which have no clock. So they aren't missing at random. The Event column already flags these games, so a median fill is harmless.</p>
+
+    <div class="note"><p><strong>Everything is wrapped around scikit-learn Pipeline.</strong> The imputer's median, the scaler's mean and standard deviation, and the top-50 ECO list are re-learned on the training folds of every cross-validation split, so the validation fold never influences its own preprocessing. Only the linear model gets a StandardScaler since the tree models don't need one.</p></div>
+
+    <h2>Baseline vs. stronger models</h2>
+    <p>For the baseline model I used logistic regression, for the 'stronger' models I used Random Forest (bagging) and LightGBM (boosting), using 5-fold stratified cross-validation so that every fold retains roughly 3.8% draws.</p>
+
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Default settings</th><th class="num">Macro-F1</th><th class="num">F1 draw</th><th class="num">Accuracy</th><th class="num">Train macro-F1</th></tr></thead>
+        <tbody>
+          <tr><td>Logistic regression (baseline)</td><td class="num">0.429</td><td class="num">0.000</td><td class="num">0.632</td><td class="num">0.429</td></tr>
+          <tr><td>Random Forest</td><td class="num">0.408</td><td class="num">0.012</td><td class="num">0.593</td><td class="num">0.999</td></tr>
+          <tr><td>LightGBM</td><td class="num">0.428</td><td class="num">0.000</td><td class="num">0.631</td><td class="num">0.437</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><strong>LightGBM ties with the baseline.</strong> The gap (0.001) is smaller than the fold-to-fold spread (about 0.002). Most of the signal is in EloDifference, and its relationship with the result is roughly linear.</li>
+      <li><strong>Accuracy hides a missing class.</strong> Logistic regression reaches 63% accuracy while never predicting a single draw.</li>
+      <li><strong>The default Random Forest memorises the data.</strong> It scores 0.999 on the training folds but 0.408 on validation, because by default it will go for complete pure leafs learning individual games rather than general patterns.</li>
+    </ul>
+
+    <h2>Hyperparameter tuning</h2>
+    <p>I tuned both tree models with RandomizedSearchCV on the same stratified folds, with the whole pipeline inside the search. A full grid search would have needed thousands of fits: 5 values for 5 parameters is 3,125 combinations, and 15,625 fits with 5 folds (too much). I sampled learning rate and regularisation on a log scale, so that every doubling of the value is equally likely to be tried.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Model</th><th class="num">Default CV</th><th class="num">Tuned CV</th><th class="num">Overfit gap</th></tr></thead>
+        <tbody>
+          <tr><td>Random Forest</td><td class="num">0.408</td><td class="num">0.436</td><td class="num">0.592 → 0.092</td></tr>
+          <tr><td>LightGBM</td><td class="num">0.428</td><td class="num">0.428</td><td class="num">0.009 → 0.007</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The best Random Forest limits tree depth to 15 and uses 'class_weight="balanced"'', which makes mistakes on the rare draw class cost more. That one setting alone is what lets it start predicting draws.</p>
+
+    <h2>Final results on the test set</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Model</th><th class="num">CV macro-F1</th><th class="num">Test macro-F1</th><th class="num">Test accuracy</th><th class="num">Test ROC-AUC</th></tr></thead>
+        <tbody>
+          <tr><td>Logistic regression (baseline)</td><td class="num">0.429</td><td class="num">0.430</td><td class="num">0.634</td><td class="num">0.674</td></tr>
+          <tr><td><strong>Random Forest (tuned)</strong></td><td class="num">0.436</td><td class="num"><strong>0.435</strong></td><td class="num">0.560</td><td class="num">0.666</td></tr>
+          <tr><td>LightGBM (tuned)</td><td class="num">0.428</td><td class="num">0.431</td><td class="num">0.635</td><td class="num">0.673</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="plain">
+      <li><strong>Cross-validation.</strong> Every models test score is within 0.003 of its CV score, so the tuning didn't overfit the folds.</li>
+      <li><strong>Random Forest narrowly wins on macro-F1.</strong> It's 0.005 ahead of the baseline, about twice the fold spread. It gets there by predicting draws, as a result we get lower accuracy (56% vs. about 63.5%).</li>
+      <li><strong>It doesn't understand chess better.</strong> Logistic regression has the best ROC-AUC (0.674), so it ranks games by likely outcome slightly better. An ROC-AUC of about 0.67 means pre-game information separates outcomes only moderately well.</li>
+    </ul>
+
+    <figure>
+      <img src="../assets/chess-classification/confusion-matrices.png" alt="Three row-normalised confusion matrices for logistic regression, Random Forest and LightGBM" loading="lazy">
+      <figcaption>Confusion matrices on the test set (rows add up to 1). Logistic regression and LightGBM make almost identical predictions and never predict a draw. The tuned Random Forest finds 21% of real draws.</figcaption>
+    </figure>
+
+    <h2>Error analysis: where does it fail?</h2>
+    <p>The chosen Random Forest is wrong on 44% of test games. The draw class shows the trade-off clearly:</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Class</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">Games</th></tr></thead>
+        <tbody>
+          <tr><td>White wins</td><td class="num">0.668</td><td class="num">0.563</td><td class="num">0.611</td><td class="num">19,911</td></tr>
+          <tr><td>Black wins</td><td class="num">0.626</td><td class="num">0.584</td><td class="num">0.604</td><td class="num">18,561</td></tr>
+          <tr><td>Draw</td><td class="num">0.055</td><td class="num">0.214</td><td class="num">0.088</td><td class="num">1,528</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <figure>
+      <img src="../assets/chess-classification/error-rates.png" alt="Bar charts of error rate by absolute Elo difference and by game type" loading="lazy">
+      <figcaption>Left: the error rate falls steadily from about 63% for evenly matched players (gap under 50) to about 8% when the gap is 500+. Right: blitz games are the hardest (about 50% error) and bullet tournaments the easiest (about 31%).</figcaption>
+    </figure>
+
+    <ul class="plain">
+      <li><strong>Evenly matched games are close to a coin flip.</strong> With a small rating gap, the pre-game information says almost nothing about who will win.</li>
+      <li><strong>Draws are recognised but not separable.</strong> The real draw rate doubles from about 3.3% below 1500 Elo to 6.4% above 2400, and the model's draw probability rises with it. So it did learn that strong players draw more. But of the 1,528 real draws it caught only 327; the rest were called as white (578) or black (623) wins.</li>
+      <li><strong>Its draw probabilities aren't calibrated.</strong> The model gives draws a 28–37% probability on average when the real rate is 3–6%. That's a side effect of the balanced class weights.</li>
+      <li><strong>There's a slight lean towards White.</strong> The baseline finds about 70% of white wins but only 62% of black wins, which matches the first-move advantage.</li>
+    </ul>
+
+    <h2>Takeaways &amp; next steps</h2>
+    <ul class="plain">
+      <li>A simple, well-validated linear baseline was as good as gradient boosting here. Without it, LightGBM's 0.43 would have looked like an achievement.</li>
+      <li>Macro-F1 rewards finding some draws, while accuracy and ROC-AUC prefer the models that ignore them.</li>
+      <li>Next, I'd try tuning the decision threshold or calibrating the draw probability instead of using class weights, and adding player history (recent form, games played) or their puzzle rating as pre-game features.</li>
+    </ul>
+
+    <p style="margin-top:32px"><a class="btn" href="https://github.com/0xnullecho/chess-clasification">View the notebook on GitHub</a></p>
+  </main>
+
+  <footer>
+    <div class="wrap"><a href="../index.html#projects">← Back to all projects</a></div>
+  </footer>
+</body>
+</html>

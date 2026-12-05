@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fashion Similarity Search · Timo</title>
+  <meta name="description" content="A computer-vision pipeline that finds similar catalogue products for every garment in an outfit photo.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="wrap">
+      <a class="name" href="../index.html"><span>~/</span>timo</a>
+      <ul>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="../index.html#education">Education</a></li>
+        <li class="opt"><a href="../index.html#skills">Skills</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="wrap case">
+    <a class="back" href="../index.html#projects">← All projects</a>
+
+    <header class="project-head">
+      <h1>Fashion Similarity Search Pipeline</h1>
+      <p class="lede">This pipeline takes a photo, finds each garment in it, and returns the five most similar products from a 30,000-item catalogue for every piece.</p>
+      <ul class="tags" style="margin-top:18px"><li>Python</li><li>PyTorch</li><li>Hugging Face Transformers</li><li>SigLIP 2</li><li>Object detection</li><li>Segmentation</li><li>NumPy</li><li>pandas</li></ul>
+      <div class="facts">
+        <div class="fact"><b>30,000</b><span>synthetic catalogue products</span></div>
+        <div class="fact"><b>10</b><span>garment types, 20 base colors</span></div>
+        <div class="fact"><b>3</b><span>pretrained models chained</span></div>
+        <div class="fact"><b>Top 5</b><span>results per detected garment</span></div>
+      </div>
+    </header>
+
+    <h2>The catalogue</h2>
+    <p>I didn't have a proper licensed product catalogue to work with, so I built a synthetic one using AI. It has 3,000 products in each of 10 garment types (pants, jeans, cargo pants, shorts, short- and long-sleeve T-shirts, shirts, jumpers, jackets and dresses). Every product has structured attributes such as fit, material, fabric, color, sleeve and garment length. A text-to-image model (FLUX.2 klein) generated a studio product photo for each one from a prompt built from those attributes.</p>
+    <p>Each image was then turned into a vector with Google's <strong>SigLIP 2</strong> image encoder. These 30,000 embeddings are computed once and saved, so a search only has to embed the query photo.</p>
+
+    <h2>How a query works</h2>
+    <ol class="flow">
+      <li><b>Detect garments</b><span>A pretrained fashion object detector draws a bounding box around each piece of clothing (confidence ≥ 0.4) and labels it top, bottom, outer or dress. One photo can produce several detections, including two of the same type.</span></li>
+      <li><b>Crop &amp; segment</b><span>Each box is cropped out. A SegFormer clothing-segmentation model then masks out skin, hair and background so that only the fabric is left for color analysis. If segmentation finds nothing, the plain crop is used instead.</span></li>
+      <li><b>Classify the color (zero-shot)</b><span>SigLIP 2 compares the garment with text prompts such as <em>"A photo of a green pullover. The main fabric color is green."</em> for each catalogue color. If the top two colors are too close to call, the pipeline <em>abstains</em> rather than guessing. A wrong color would hurt the ranking more than no color.</span></li>
+      <li><b>Embed &amp; retrieve</b><span>The crop is embedded with SigLIP 2 and compared, using dot-product similarity on normalised vectors, against catalogue products <em>in the same broad category only</em>. The 100 closest products become candidates.</span></li>
+      <li><b>Rerank with metadata</b><span>Candidates get +0.04 for a category match and, if a color was predicted, +0.04 for a color match or −0.03 for a mismatch. The top five after reranking are returned.</span></li>
+    </ol>
+
+    <div class="note"><p><strong>Why rerank instead of filter?</strong> A hard color filter would throw away a near-identical garment just because the color classifier picked "khaki" over "beige". Small score adjustments push matching products up, and visually strong results still survive a wrong color guess.</p></div>
+
+    <h2>Example: one real query</h2>
+    <p>The query photo shows a person in a green half-zip pullover, light trousers and a small visible inner top. The pipeline found all three garments. Below are the actual top results from a CPU run. (The query photo isn't shown because I don't have the rights to publish it.)</p>
+
+    <h3>Green pullover: detected as <code>outer</code>, color green</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>#</th><th></th><th>Product</th><th class="num">Image sim.</th><th class="num">Reranked</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><img src="../assets/fashion/SYN-013137.jpg" alt="" loading="lazy"></td><td>green slim wool-cashmere half-zip pullover</td><td class="num">0.825</td><td class="num">0.905</td></tr>
+          <tr><td>2</td><td><img src="../assets/fashion/SYN-013122.jpg" alt="" loading="lazy"></td><td>green regular merino half-zip pullover</td><td class="num">0.807</td><td class="num">0.887</td></tr>
+          <tr><td>3</td><td><img src="../assets/fashion/SYN-013125.jpg" alt="" loading="lazy"></td><td>green regular cotton roll-neck pullover</td><td class="num">0.800</td><td class="num">0.880</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Most of the top results are green knit pullovers, and several have the same half-zip construction as the photo.</p>
+
+    <h3>Trousers: detected as <code>bottom</code>, color khaki</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>#</th><th></th><th>Product</th><th class="num">Image sim.</th><th class="num">Reranked</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><img src="../assets/fashion/SYN-001387.jpg" alt="" loading="lazy"></td><td>khaki slim stretch-sateen flat-front trousers</td><td class="num">0.738</td><td class="num">0.818</td></tr>
+          <tr><td>2</td><td><img src="../assets/fashion/SYN-001442.jpg" alt="" loading="lazy"></td><td>khaki slim cotton-linen flat-front trousers</td><td class="num">0.735</td><td class="num">0.815</td></tr>
+          <tr><td>3</td><td><img src="../assets/fashion/SYN-001368.jpg" alt="" loading="lazy"></td><td>khaki regular suiting cropped trousers</td><td class="num">0.731</td><td class="num">0.811</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Segmentation returned an empty mask here, so color was judged from the plain crop. "Khaki" is a reasonable call for light neutral trousers, but it shows how close neighbouring colors are under real lighting.</p>
+
+    <h3>Small inner top: a failure case</h3>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>#</th><th></th><th>Product</th><th class="num">Image sim.</th><th class="num">Reranked</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><img src="../assets/fashion/SYN-006144.jpg" alt="" loading="lazy"></td><td>black slim cotton crew-neck T-shirt</td><td class="num">0.658</td><td class="num">0.698</td></tr>
+          <tr><td>2</td><td><img src="../assets/fashion/SYN-006127.jpg" alt="" loading="lazy"></td><td>black regular ribbed crew-neck T-shirt</td><td class="num">0.648</td><td class="num">0.688</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note warn"><p>The visible part of the inner top was tiny, and the color classifier couldn't decide between white and orange, so it correctly abstained. Retrieval still returned <em>black</em> T-shirts. Without a color signal, a small, low-information crop isn't enough. I'm including this on purpose because it shows where the pipeline needs work.</p></div>
+
+    <p style="color:var(--muted);font-size:0.92rem">Scores are ranking signals, not probabilities or accuracy measures. This is a qualitative look at one example.</p>
+
+    <h2>Engineering details</h2>
+    <ul class="plain">
+      <li><strong>Modular code:</strong> detection, color analysis, embedding, retrieval and catalogue loading are separate modules, with a small CLI (<code>python -m src.pipeline --photo outfit.jpg</code>).</li>
+      <li><strong>25 unit tests</strong> cover category filtering, reranking, color abstention, catalogue validation and multi-garment handling. Model downloads are mocked so the tests run offline.</li>
+      <li><strong>Defensive checks:</strong> the catalogue and embedding files must line up row for row, product IDs must be unique, and unsupported or missing categories are skipped explicitly instead of failing silently.</li>
+      <li><strong>Hardware:</strong> runs on CPU, NVIDIA (CUDA), AMD (ROCm) or Apple MPS. Getting ROCm working on my AMD GPU took a per-process architecture override.</li>
+    </ul>
+
+    <h2>Limitations &amp; next steps</h2>
+    <ul class="plain">
+      <li>The pipeline hasn't yet been evaluated quantitatively. Next, I want to build a held-out set of real outfit photos with labelled matches, measure metrics like recall@5, and tune the reranking weights against it.</li>
+      <li>Synthetic images don't always match their intended attributes, and they look cleaner than real product photography.</li>
+      <li>I'd like to add more matching signals (sleeve length, garment length, fit, patterns) and test on a real, licensed catalogue at larger scale.</li>
+    </ul>
+
+    <p style="margin-top:32px"><a class="btn" href="https://github.com/[your-github]/[fashion-repo]">View the code on GitHub</a></p>
+  </main>
+
+  <footer>
+    <div class="wrap"><a href="../index.html#projects">← Back to all projects</a></div>
+  </footer>
+</body>
+</html>

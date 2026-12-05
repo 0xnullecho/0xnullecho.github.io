@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product Hunt Channel Scanner · Timo</title>
+  <meta name="description" content="An n8n automation that scans each day's top Product Hunt launches and works out which marketing channels they use.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="wrap">
+      <a class="name" href="../index.html"><span>~/</span>timo</a>
+      <ul>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="../index.html#education">Education</a></li>
+        <li class="opt"><a href="../index.html#skills">Skills</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="wrap case">
+    <a class="back" href="../index.html#projects">← All projects</a>
+
+    <header class="project-head">
+      <h1>Product Hunt Marketing Channel Scanner</h1>
+      <p class="lede">How do successful launches actually find their users? Every morning this n8n workflow takes the previous day's top Product Hunt launches, scans each product's website, and records which marketing channels it uses and what traction it claims, with evidence for every finding.</p>
+      <ul class="tags" style="margin-top:18px"><li>n8n</li><li>JavaScript</li><li>GraphQL API</li><li>Web scraping</li><li>LLM structured output</li><li>Google Sheets</li><li>Docker</li></ul>
+      <div class="facts">
+        <div class="fact"><b>30</b><span>top launches scanned per day</span></div>
+        <div class="fact"><b>24</b><span>marketing tools &amp; ad pixels detected</span></div>
+        <div class="fact"><b>15</b><span>channel categories</span></div>
+        <div class="fact"><b>16</b><span>columns logged per product</span></div>
+      </div>
+    </header>
+
+    <h2>The idea</h2>
+    <p>Product Hunt shows what launched and how many upvotes it got, but not <em>how</em> those products grow. A company's homepage gives away a lot of that: links to its social profiles, a newsletter signup, a blog or community, and the tracking scripts of the ad networks it pays for. I wanted to collect those signals automatically, every day, and build up a dataset of how successful launches market themselves.</p>
+
+    <h2>How it works</h2>
+    <ol class="flow">
+      <li><b>Daily trigger</b><span>A schedule node starts the workflow every day at 10:00.</span></li>
+      <li><b>Fetch the top launches</b><span>A GraphQL query to the Product Hunt API returns the 30 most-upvoted featured posts from the previous day (Pacific time, Product Hunt's own day boundary): name, tagline, topics, upvotes, comments and website.</span></li>
+      <li><b>Flatten &amp; rank</b><span>Each product becomes one item with a rank and a clean set of fields.</span></li>
+      <li><b>Fetch each website</b><span>The homepages are downloaded in batches of 5 with a short pause in between, so no site gets hammered.</span></li>
+      <li><b>Extract signals with code</b><span>A JavaScript node parses the HTML: it resolves the canonical domain, splits links into external profiles and notable internal pages (blog, newsletter, affiliate, community…), checks the page source against 24 tool and pixel signatures, and pulls out traction claims with a regular expression.</span></li>
+      <li><b>Classify with an LLM</b><span>A language model gets the extracted signals, not the raw page, and returns structured JSON: a short summary, a list of channels with category, evidence and confidence, and any traction the site claims.</span></li>
+      <li><b>Log to a sheet</b><span>One row per product is appended to Google Sheets, so the dataset grows every day.</span></li>
+    </ol>
+
+    <h2>Deterministic code first, AI second</h2>
+    <p>I didn't want the model guessing from a wall of HTML, so the reliable part is done with plain code first:</p>
+    <ul class="plain">
+      <li><strong>Ad pixels and tools</strong> are found by matching known script signatures: Google Ads, Meta Pixel, LinkedIn Insight Tag, TikTok, X, Reddit and Bing ads, plus email tools (Mailchimp, Klaviyo, ConvertKit, beehiiv…), chat widgets, analytics, affiliate platforms and review sites.</li>
+      <li><strong>Traction claims</strong> such as "10,000+ teams", "trusted by…" or ARR/MRR figures are captured with a regular expression and kept with their surrounding text.</li>
+      <li><strong>Links</strong> are normalised to absolute URLs and split into external and internal, so the model sees the exact profile URLs.</li>
+    </ul>
+    <p>The model then only does what code can't: deciding what those signals mean.</p>
+
+    <div class="note"><p><strong>Guardrails in the prompt.</strong> The model may only report channels backed by evidence, must never invent profile URLs, has to give a confidence level (high, medium or low) for every channel, and treats an ad pixel as "likely runs or retargets ads" at medium confidence. Traction figures must be quoted as self-reported and never estimated. A JSON output parser enforces the response format.</p></div>
+
+    <h2>What gets recorded</h2>
+    <p>Each row holds the scan date, Product Hunt rank, name, tagline, topics, launch date, upvotes, comments and links. The analysis adds the channels with their confidence, the channel categories, the evidence for each, a one-line marketing summary, self-reported traction, and whether the website could be scanned at all.</p>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Channel categories the model can assign</th></tr></thead>
+        <tbody>
+          <tr><td>Social media · Video · Content · Podcast · Email / newsletter · Paid advertising · Community · Events / webinars · Partnerships / affiliate · Reviews / marketplaces · App stores · Launch platforms · Live chat · Marketing automation / CRM · Analytics / tracking</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Making it robust</h2>
+    <ul class="plain">
+      <li><strong>Blocked sites don't break the run.</strong> If a website refuses the request or times out, that product is marked as not scanned and the rest carry on.</li>
+      <li><strong>Self-hosted.</strong> I moved the workflow onto my own n8n instance in Docker. Because that has no built-in AI credits, the analysis step now calls the Claude API directly, with the same prompt and output fields.</li>
+      <li><strong>Cost control.</strong> The model only sees what it needs: up to 1,500 characters of page text, the social profile links, one link per other site (max 40), 15 internal links and 6 traction snippets.</li>
+    </ul>
+
+    <h2>Limitations</h2>
+    <ul class="plain">
+      <li>Only the homepage is scanned, so channels that only show up on deeper pages can be missed.</li>
+      <li>An ad pixel shows that a company <em>can</em> track or retarget ads on a network, not that it's currently spending money there.</li>
+      <li>Traction figures are whatever the company claims about itself and can't be verified.</li>
+      <li>Top Product Hunt launches are mostly tech and SaaS, so this says little about other industries.</li>
+    </ul>
+
+    <div class="note"><p><strong>Next:</strong> I'm turning this into a proper analysis project: running the same scan over a few hundred company websites across industries, storing the results in SQL, and comparing which channels different industries rely on. See <a href="../index.html#channels-by-industry">Marketing Channels by Industry</a>.</p></div>
+  </main>
+
+  <footer>
+    <div class="wrap"><a href="../index.html#projects">← Back to all projects</a></div>
+  </footer>
+</body>
+</html>

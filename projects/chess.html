@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#0d1117">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chess Game Analysis · Timo</title>
+  <meta name="description" content="Exploratory analysis and K-Means clustering of 6.25 million Lichess games.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Mona+Sans:wght@600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../style.css">
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="wrap">
+      <a class="name" href="../index.html"><span>~/</span>timo</a>
+      <ul>
+        <li><a href="../index.html#projects">Projects</a></li>
+        <li><a href="../index.html#education">Education</a></li>
+        <li class="opt"><a href="../index.html#skills">Skills</a></li>
+        <li><a href="../index.html#contact">Contact</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="wrap case">
+    <a class="back" href="../index.html#projects">← All projects</a>
+
+    <header class="project-head">
+      <h1>Chess Game Analysis &amp; Clustering</h1>
+      <p class="lede">With the goal of finding out whether chess games could be grouped into meaninful clusters, I explored 6.25 million games from Lichess, engineered numeric features from raw text columns, and used K-Means clustering to group games by skill level, rating gap, time control and length.</p>
+      <ul class="tags" style="margin-top:18px"><li>Python</li><li>pandas</li><li>seaborn</li><li>scikit-learn</li><li>K-Means</li><li>Jupyter</li></ul>
+      <div class="facts">
+        <div class="fact"><b>6.25M</b><span>games (Lichess, July 2016)</span></div>
+        <div class="fact"><b>5</b><span>engineered features</span></div>
+        <div class="fact"><b>200k</b><span>game sample for clustering</span></div>
+        <div class="fact"><b>k = 5</b><span>chosen by silhouette score</span></div>
+      </div>
+    </header>
+
+    <h2>The data</h2>
+    <p>The <a href="https://www.kaggle.com/datasets/arevel/chess-games">Kaggle chess-games dataset</a> holds every rated game played on lichess.org in July 2016. I used 11 of its columns: both players' Elo ratings and rating changes, the result, opening name and ECO code, time control, termination reason, date, and the full move list (<code>AN</code>).</p>
+    <p>The data was almost complete: only 4,668 games were missing their rating-change values. Those columns weren't going to be clustering features, so I kept those rows.</p>
+
+    <h2>Exploratory analysis</h2>
+
+    <div class="fig-pair">
+      <figure>
+        <img src="../assets/chess/elo-distribution.png" alt="Histogram of player Elo ratings, roughly bell-shaped around 1740" loading="lazy">
+        <figcaption>Player ratings are roughly normally distributed (mean ≈ 1742, median 1740). Half of all ratings sit between 1559 and 1919, so findings mostly describe intermediate players.</figcaption>
+      </figure>
+      <figure>
+        <img src="../assets/chess/results.png" alt="Bar chart of game results: white wins, black wins, draws" loading="lazy">
+        <figcaption>White wins 49.8%, black 46.4%, draws only 3.8%. Counting draws as half a point, white scores ≈ 53.6%, consistent with the known first-move advantage in chess.</figcaption>
+      </figure>
+    </div>
+
+    <figure>
+      <img src="../assets/chess/elo-diff-by-result.png" alt="Box plot of White minus Black Elo by game outcome, outliers hidden" loading="lazy">
+      <figcaption>The median rating difference is positive when White wins and negative when Black wins, so generally higher-rated player tends to win. The spread is wide: about 4% of games are statistical outliers, which suggests many games aren't from rating-based matchmaking (for example, challenges between friends).</figcaption>
+    </figure>
+
+    <figure>
+      <img src="../assets/chess/openings-by-elo.png" alt="Heatmap of the top 15 openings' share within each average-Elo bracket" loading="lazy">
+      <figcaption>Share of the top 15 openings within each average-Elo bracket. Beginners rely heavily on a few openings (Van't Kruijs 18.6%, Scandinavian 14.8%). In stronger games the spread is more even, and the Caro-Kann, Modern Defense and Queen's Pawn become more common.  </figcaption>
+    </figure>
+
+    <h2>Feature engineering</h2>
+    <p>K-Means works with distances, so every feature has to be numeric and has to mean something when you measure the distance between two games. The raw columns didn't meet that bar, so I built five features:</p>
+    <ul class="plain">
+      <li><strong>AverageElo and EloGap.</strong> With raw <code>WhiteElo</code>/<code>BlackElo</code>, a 1200-vs-1500 game and a 1500-vs-1200 game look very different to K-Means, although the skill level and mismatch are the same. The average rating along with the <em>absolute</em> gap describe both games identically. The correlation matrix also showed White and Black Elo are strongly correlated (0.71), so using both would have double-counted rating.</li>
+      <li><strong>BaseTime and Increment.</strong> Parsed from the <code>TimeControl</code> string (e.g. <code>300+5</code>) with a regex. A 1-minute bullet game and a 10+10 rapid game are completely different time controls even at the same rating.</li>
+      <li><strong>GameLength.</strong> The number of moves, taken by extracting the last move number from the move list with a regular expression.</li>
+    </ul>
+
+    <figure>
+      <img src="../assets/chess/correlation.png" alt="Correlation matrix of Elo features" loading="lazy">
+      <figcaption>AverageElo and EloGap are almost uncorrelated (−0.03), so each one adds separate information.</figcaption>
+    </figure>
+
+    <h2>Clustering</h2>
+    <p>Before clustering I decided to remove the most extreme time controls (above the 99.9th percentile: over 3600 s base time or 30 s increment). In my early runs those games formed tiny clusters of their own. I then drew a random sample of 200,000 games to keep runtimes reasonable and standardised all features to ensure that no single unit, (seconds or elo points) dominated the distances.</p>
+
+    <figure>
+      <img src="../assets/chess/silhouette.png" alt="Line chart of silhouette coefficient for k from 2 to 10, peaking at k=5" loading="lazy">
+      <figcaption>Silhouette score for k = 2-10. It peaks at k = 5 (0.22).</figcaption>
+    </figure>
+
+    <div class="note warn"><p>A silhouette score of 0.22 is fairly low, meaning the clusters overlap. Therefore, I had to treat them as groups of games with very similar characteristics, rather than very distinct categories.</p></div>
+
+    <h3>The five kinds of games</h3>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Group</th><th class="num">Share</th><th class="num">Avg Elo</th><th class="num">Elo gap</th><th class="num">Moves</th><th class="num">Base time</th><th class="num">Increment</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Short games, lower rated</td><td class="num">37.5%</td><td class="num">1598</td><td class="num">100</td><td class="num">24</td><td class="num">264 s</td><td class="num">0.6 s</td></tr>
+          <tr><td>Short games, higher rated</td><td class="num">35.6%</td><td class="num">1924</td><td class="num">101</td><td class="num">44</td><td class="num">214 s</td><td class="num">0.4 s</td></tr>
+          <tr><td>Mismatched players</td><td class="num">13.5%</td><td class="num">1736</td><td class="num">413</td><td class="num">28</td><td class="num">227 s</td><td class="num">0.4 s</td></tr>
+          <tr><td>Increment games</td><td class="num">8.1%</td><td class="num">1695</td><td class="num">131</td><td class="num">30</td><td class="num">474 s</td><td class="num">8.5 s</td></tr>
+          <tr><td>Long time control</td><td class="num">5.3%</td><td class="num">1616</td><td class="num">126</td><td class="num">30</td><td class="num">1163 s</td><td class="num">1.0 s</td></tr>
+        </tbody>
+      </table>
+
+    </div>
+
+    <h3>What the clusters suggest</h3>
+    <ul class="plain">
+      <li><strong>Stronger players play longer games.</strong> The two largest groups share almost the same time control and rating gap, yet the higher-rated group's games last 44 moves against 24. The most likely explanation is that stronger players blunder less and know more theory, so games aren't decided early through opening traps or one-move blunders.</li>
+      <li><strong>A big rating gap doesn't mean a quick game.</strong> Mismatched games (≈ 410-point gap) average 28 moves, longer than the lower-rated blitz group.</li>
+      <li><strong>More time on the clock doesn't lead to longer games.</strong> Games with ~19 minutes on the clock last only 30 moves on average. This suggests extra time to think may have diminishing returns once a player's tactical ability is the limit.</li>
+      <li><strong>Increment games stand apart.</strong> They are the only group with a meaningful per-move increment (≈ 8.5 s), which reduces time pressure late in the game.</li>
+    </ul>
+
+    <h2>Limitations &amp; next steps</h2>
+    <ul class="plain">
+      <li>The dataset covers one month of one site and mostly intermediate players, so results may not generalise to very weak or very strong players.</li>
+      <li>Secondly, this dataset is from Lichess. Compared to Chess.com, ratings on Lichess are generally 200-300 Elo points higher so these levels cannot be directly compared to Chess.com or other sites.</li>
+      <li>Weak cluster separation (silhouette 0.22) means the boundaries between groups are soft.</li>
+      <li>Next, I would be curious to add features from the moves themselves, such as when the queens come off, total number of captures, whether the game ended by checkmate, resignation or time, to see whether play styles form clearer groups than game settings do.</li>
+    </ul>
+
+    <div class="note"><p><strong>Follow-up:</strong> I used the same dataset to build a classifier that predicts the result before the first move. See <a href="chess-classification.html">Predicting Chess Results Before the First Move</a>.</p></div>
+
+    <p style="margin-top:32px"><a class="btn" href="https://github.com/0xnullecho/chess-clustering">View notebook on GitHub</a></p>
+  </main>
+
+  <footer>
+    <div class="wrap"><a href="../index.html#projects">← Back to all projects</a></div>
+  </footer>
+</body>
+</html>
